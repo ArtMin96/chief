@@ -26,6 +26,11 @@ type ProgressUpdateMsg struct {
 	Entries map[string][]prd.ProgressEntry
 }
 
+// KnowledgeUpdateMsg is sent when knowledge.json changes.
+type KnowledgeUpdateMsg struct {
+	Knowledge *prd.Knowledge
+}
+
 // AppState represents the current state of the application.
 type AppState int
 
@@ -157,8 +162,9 @@ type App struct {
 	state         AppState
 	iteration     int
 	startTime     time.Time
-	selectedIndex      int
-	storiesScrollOffset int
+	selectedIndex        int
+	storiesScrollOffset  int
+	detailsScrollOffset  int
 	width              int
 	height             int
 	err           error
@@ -171,9 +177,11 @@ type App struct {
 	lastActivity string
 
 	// File watching
-	watcher         *prd.Watcher
-	progressWatcher *prd.ProgressWatcher
-	progress        map[string][]prd.ProgressEntry
+	watcher          *prd.Watcher
+	progressWatcher  *prd.ProgressWatcher
+	progress         map[string][]prd.ProgressEntry
+	knowledgeWatcher *prd.KnowledgeWatcher
+	knowledge        *prd.Knowledge
 
 	// View mode
 	viewMode  ViewMode
@@ -301,6 +309,10 @@ func NewAppWithOptions(prdPath string, maxIter int) (*App, error) {
 	progressWatcher, _ := prd.NewProgressWatcher(prdPath)
 	progress, _ := prd.ParseProgress(prd.ProgressPath(prdPath))
 
+	// Create knowledge watcher and load initial knowledge
+	knowledgeWatcher, _ := prd.NewKnowledgeWatcher(prdPath)
+	knowledge, _ := prd.LoadKnowledge(prd.KnowledgePath(prdPath))
+
 	// Create loop manager for parallel PRD execution
 	manager := loop.NewManager(maxIter)
 	manager.SetBaseDir(baseDir)
@@ -325,8 +337,10 @@ func NewAppWithOptions(prdPath string, maxIter int) (*App, error) {
 		maxIter:       maxIter,
 		manager:       manager,
 		watcher:         watcher,
-		progressWatcher: progressWatcher,
-		progress:        progress,
+		progressWatcher:  progressWatcher,
+		progress:         progress,
+		knowledgeWatcher: knowledgeWatcher,
+		knowledge:        knowledge,
 		viewMode:        ViewDashboard,
 		logViewer:     NewLogViewer(),
 		diffViewer:    NewDiffViewer(baseDir),
@@ -378,11 +392,17 @@ func (a App) Init() tea.Cmd {
 		_ = a.progressWatcher.Start()
 	}
 
+	// Start the knowledge watcher
+	if a.knowledgeWatcher != nil {
+		_ = a.knowledgeWatcher.Start()
+	}
+
 	return tea.Batch(
 		tea.EnterAltScreen,
 		a.listenForPRDChanges(),
 		a.listenForManagerEvents(),
 		a.listenForProgressChanges(),
+		a.listenForKnowledgeChanges(),
 	)
 }
 
@@ -477,6 +497,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ProgressUpdateMsg:
 		a.progress = msg.Entries
 		return a, a.listenForProgressChanges()
+
+	case KnowledgeUpdateMsg:
+		a.knowledge = msg.Knowledge
+		return a, a.listenForKnowledgeChanges()
 
 	case PRDUpdateMsg:
 		return a.handlePRDUpdate(msg)
@@ -661,6 +685,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				if a.selectedIndex > 0 {
 					a.selectedIndex--
+					a.detailsScrollOffset = 0
 					if a.selectedIndex < a.storiesScrollOffset {
 						a.storiesScrollOffset = a.selectedIndex
 					}
@@ -674,8 +699,27 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				if a.selectedIndex < len(a.prd.UserStories)-1 {
 					a.selectedIndex++
+					a.detailsScrollOffset = 0
 					a.adjustStoriesScroll()
 				}
+			}
+
+		// Details panel scrolling (dashboard view only)
+		case "J":
+			if a.viewMode == ViewDashboard {
+				a.scrollDetailsDown()
+			}
+		case "K":
+			if a.viewMode == ViewDashboard {
+				a.scrollDetailsUp()
+			}
+		case "home":
+			if a.viewMode == ViewDashboard {
+				a.scrollDetailsToTop()
+			}
+		case "end":
+			if a.viewMode == ViewDashboard {
+				a.scrollDetailsToBottom()
 			}
 
 		// Log/diff scrolling
@@ -2028,6 +2072,14 @@ func (a App) switchToPRD(name, prdPath string) (tea.Model, tea.Cmd) {
 	}
 	a.progress, _ = prd.ParseProgress(prd.ProgressPath(prdPath))
 
+	// Create new knowledge watcher and load initial knowledge
+	newKnowledgeWatcher, err := prd.NewKnowledgeWatcher(prdPath)
+	if err == nil {
+		a.knowledgeWatcher = newKnowledgeWatcher
+		_ = a.knowledgeWatcher.Start()
+	}
+	a.knowledge, _ = prd.LoadKnowledge(prd.KnowledgePath(prdPath))
+
 	// Get the state from the manager for this PRD
 	loopState, iteration, loopErr := a.manager.GetState(name)
 	appState := StateReady
@@ -2064,6 +2116,7 @@ func (a App) switchToPRD(name, prdPath string) (tea.Model, tea.Cmd) {
 	a.prdName = name
 	a.selectedIndex = 0
 	a.storiesScrollOffset = 0
+	a.detailsScrollOffset = 0
 	a.state = appState
 	a.iteration = iteration
 	a.err = loopErr
@@ -2191,6 +2244,7 @@ func (a *App) selectStoryByID(storyID string) {
 	for i, story := range a.prd.UserStories {
 		if story.ID == storyID {
 			a.selectedIndex = i
+			a.detailsScrollOffset = 0
 			a.adjustStoriesScroll()
 			return
 		}
@@ -2202,6 +2256,7 @@ func (a *App) selectInProgressStory() {
 	for i, story := range a.prd.UserStories {
 		if story.InProgress {
 			a.selectedIndex = i
+			a.detailsScrollOffset = 0
 			a.adjustStoriesScroll()
 			return
 		}
@@ -2277,6 +2332,20 @@ func (a *App) listenForProgressChanges() tea.Cmd {
 	}
 }
 
+// listenForKnowledgeChanges listens for knowledge.json file changes and returns them as messages.
+func (a *App) listenForKnowledgeChanges() tea.Cmd {
+	if a.knowledgeWatcher == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		k, ok := <-a.knowledgeWatcher.Events()
+		if !ok {
+			return nil
+		}
+		return KnowledgeUpdateMsg{Knowledge: k}
+	}
+}
+
 // listenForPRDChanges listens for PRD file changes and returns them as messages.
 func (a *App) listenForPRDChanges() tea.Cmd {
 	if a.watcher == nil {
@@ -2324,5 +2393,8 @@ func (a *App) stopWatcher() {
 	}
 	if a.progressWatcher != nil {
 		a.progressWatcher.Stop()
+	}
+	if a.knowledgeWatcher != nil {
+		a.knowledgeWatcher.Stop()
 	}
 }

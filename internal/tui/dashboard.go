@@ -256,13 +256,13 @@ func (a *App) renderFooter() string {
 		// Dashboard view shortcuts
 		switch a.state {
 		case StateReady, StatePaused:
-			shortcuts = []string{"s: start", "d: diff", "e: edit", "t: log", "n: new", "l: list", "1-9: switch", "?: help", "q: quit"}
+			shortcuts = []string{"s: start", "d: diff", "e: edit", "t: log", "n: new", "l: list", "J/K: details", "?: help", "q: quit"}
 		case StateRunning:
-			shortcuts = []string{"p: pause", "x: stop", "d: diff", "t: log", "n: new", "l: list", "1-9: switch", "?: help", "q: quit"}
+			shortcuts = []string{"p: pause", "x: stop", "d: diff", "t: log", "n: new", "l: list", "J/K: details", "?: help", "q: quit"}
 		case StateStopped, StateError:
-			shortcuts = []string{"s: retry", "d: diff", "e: edit", "t: log", "n: new", "l: list", "1-9: switch", "?: help", "q: quit"}
+			shortcuts = []string{"s: retry", "d: diff", "e: edit", "t: log", "n: new", "l: list", "J/K: details", "?: help", "q: quit"}
 		default:
-			shortcuts = []string{"d: diff", "e: edit", "t: log", "n: new", "l: list", "1-9: switch", "?: help", "q: quit"}
+			shortcuts = []string{"d: diff", "e: edit", "t: log", "n: new", "l: list", "J/K: details", "?: help", "q: quit"}
 		}
 	}
 	shortcutsStr := footerStyle.Render(strings.Join(shortcuts, "  │  "))
@@ -365,6 +365,56 @@ func (a *App) renderActivityLine() string {
 	return activityStyle.Render(activity)
 }
 
+// isStoryBlocked returns true if a story has unsatisfied dependencies.
+func (a *App) isStoryBlocked(story *prd.UserStory) bool {
+	if len(story.DependsOn) == 0 {
+		return false
+	}
+	passed := make(map[string]bool, len(a.prd.UserStories))
+	for _, s := range a.prd.UserStories {
+		if s.Passes {
+			passed[s.ID] = true
+		}
+	}
+	for _, dep := range story.DependsOn {
+		if !passed[dep] {
+			return true
+		}
+	}
+	return false
+}
+
+// unblockedDeps returns the IDs of dependencies that have not yet passed.
+func (a *App) unblockedDeps(story *prd.UserStory) []string {
+	passed := make(map[string]bool, len(a.prd.UserStories))
+	for _, s := range a.prd.UserStories {
+		if s.Passes {
+			passed[s.ID] = true
+		}
+	}
+	var blocking []string
+	for _, dep := range story.DependsOn {
+		if !passed[dep] {
+			blocking = append(blocking, dep)
+		}
+	}
+	return blocking
+}
+
+// storyStatusIcon returns the icon for a story, including blocked status.
+func (a *App) storyStatusIcon(story *prd.UserStory) string {
+	if story.Passes {
+		return statusPassedStyle.Render(IconPassed)
+	}
+	if story.InProgress {
+		return statusInProgressStyle.Render(IconInProgress)
+	}
+	if a.isStoryBlocked(story) {
+		return statusBlockedStyle.Render(IconBlocked)
+	}
+	return statusPendingStyle.Render(IconPending)
+}
+
 // renderStoriesPanel renders the stories list panel.
 func (a *App) renderStoriesPanel(width, height int) string {
 	var content strings.Builder
@@ -406,11 +456,22 @@ func (a *App) renderStoriesPanel(width, height int) string {
 	visibleCount := 0
 	for i := a.storiesScrollOffset; i < endIdx; i++ {
 		story := a.prd.UserStories[i]
-		icon := GetStatusIcon(story.Passes, story.InProgress)
+		icon := a.storyStatusIcon(&story)
+
+		// For blocked stories, show "Blocked by: ..." instead of the title
+		blocked := !story.Passes && !story.InProgress && a.isStoryBlocked(&story)
+		var suffix string
+		if blocked {
+			blockedDeps := a.unblockedDeps(&story)
+			suffix = "Blocked by: " + strings.Join(blockedDeps, ", ")
+		}
 
 		// Truncate title to fit
 		maxTitleLen := width - 12 // Account for icon, ID, and spacing
 		displayTitle := story.Title
+		if blocked && suffix != "" {
+			displayTitle = suffix
+		}
 		if len(displayTitle) > maxTitleLen && maxTitleLen > 3 {
 			displayTitle = displayTitle[:maxTitleLen-3] + "..."
 		}
@@ -447,21 +508,11 @@ func (a *App) renderStoriesPanel(width, height int) string {
 	return panelStyle.Width(width).Height(height).Render(content.String())
 }
 
-// renderDetailsPanel renders the details panel for the selected story.
-func (a *App) renderDetailsPanel(width, height int) string {
-	// Check for empty PRD state first
-	if len(a.prd.UserStories) == 0 {
-		return a.renderEmptyPRDPanel(width, height)
-	}
-
-	// Check for error state - show error details instead of story details
-	if a.state == StateError {
-		return a.renderErrorPanel(width, height)
-	}
-
+// renderDetailsPanelContent builds the full (unclipped) details content for the selected story.
+func (a *App) renderDetailsPanelContent(width int) string {
 	story := a.GetSelectedStory()
 	if story == nil {
-		return panelStyle.Width(width).Height(height).Render("No stories in PRD")
+		return "No stories in PRD"
 	}
 
 	var content strings.Builder
@@ -477,7 +528,7 @@ func (a *App) renderDetailsPanel(width, height int) string {
 	content.WriteString("\n\n")
 
 	// Status and Priority with proper styling
-	statusIcon := GetStatusIcon(story.Passes, story.InProgress)
+	statusIcon := a.storyStatusIcon(story)
 	var statusText string
 	var statusStyle lipgloss.Style
 	if story.Passes {
@@ -486,13 +537,59 @@ func (a *App) renderDetailsPanel(width, height int) string {
 	} else if story.InProgress {
 		statusText = "In Progress"
 		statusStyle = statusInProgressStyle
+	} else if a.isStoryBlocked(story) {
+		statusText = "Blocked"
+		statusStyle = statusBlockedStyle
 	} else {
 		statusText = "Pending"
 		statusStyle = statusPendingStyle
 	}
-	content.WriteString(fmt.Sprintf("%s %s  │  Priority: %d\n", statusIcon, statusStyle.Render(statusText), story.Priority))
+
+	// Show attempt count for stories with failed attempts
+	attemptInfo := ""
+	if a.knowledge != nil {
+		if record, ok := a.knowledge.CompletedStories[story.ID]; ok && len(record.Attempts) > 0 {
+			attemptInfo = fmt.Sprintf("  │  Attempt %d/%d", len(record.Attempts)+1, prd.MaxAttempts)
+			if len(record.Attempts) >= prd.MaxAttempts {
+				attemptInfo = fmt.Sprintf("  │  %s", statusFailedStyle.Render(fmt.Sprintf("Exhausted (%d/%d attempts)", len(record.Attempts), prd.MaxAttempts)))
+			}
+		}
+	}
+	content.WriteString(fmt.Sprintf("%s %s  │  Priority: %d%s\n", statusIcon, statusStyle.Render(statusText), story.Priority, attemptInfo))
 	content.WriteString(DividerStyle.Render(strings.Repeat("─", width-4)))
 	content.WriteString("\n\n")
+
+	// Dependencies (only show if the story has dependencies)
+	if len(story.DependsOn) > 0 {
+		content.WriteString(labelStyle.Render("Dependencies"))
+		content.WriteString("\n")
+
+		// Build a lookup for story status by ID
+		storyStatus := make(map[string]*prd.UserStory, len(a.prd.UserStories))
+		for i := range a.prd.UserStories {
+			storyStatus[a.prd.UserStories[i].ID] = &a.prd.UserStories[i]
+		}
+
+		for _, depID := range story.DependsOn {
+			var depIcon, depLabel string
+			if dep, ok := storyStatus[depID]; ok {
+				depIcon = GetStatusIcon(dep.Passes, dep.InProgress)
+				if dep.Passes {
+					depLabel = statusPassedStyle.Render("passed")
+				} else if dep.InProgress {
+					depLabel = statusInProgressStyle.Render("in-progress")
+				} else {
+					depLabel = statusPendingStyle.Render("pending")
+				}
+				content.WriteString(fmt.Sprintf("  %s %s — %s\n", depIcon, depID, depLabel))
+			} else {
+				// Unknown dependency ID
+				unknownIcon := lipgloss.NewStyle().Foreground(MutedColor).Render("?")
+				content.WriteString(fmt.Sprintf("  %s %s — unknown\n", unknownIcon, depID))
+			}
+		}
+		content.WriteString("\n")
+	}
 
 	// Description
 	content.WriteString(labelStyle.Render("Description"))
@@ -500,17 +597,91 @@ func (a *App) renderDetailsPanel(width, height int) string {
 	content.WriteString(wrapText(story.Description, width-4))
 	content.WriteString("\n\n")
 
-	// Acceptance Criteria
+	// Acceptance Criteria (with per-criterion verification results from knowledge.json)
 	content.WriteString(labelStyle.Render("Acceptance Criteria"))
 	content.WriteString("\n")
-	for _, criterion := range story.AcceptanceCriteria {
-		wrapped := wrapText("• "+criterion, width-6)
-		content.WriteString(wrapped)
-		content.WriteString("\n")
+
+	// Build a map of criterion text -> result for quick lookup.
+	// Prefer top-level CriteriaResults; fall back to the latest Attempt's results
+	// (for stories with failed attempts where top-level results may be empty).
+	criteriaMap := map[string]prd.CriteriaResult{}
+	if a.knowledge != nil {
+		if record, ok := a.knowledge.CompletedStories[story.ID]; ok {
+			results := record.CriteriaResults
+			if len(results) == 0 && len(record.Attempts) > 0 {
+				results = record.Attempts[len(record.Attempts)-1].CriteriaResults
+			}
+			for _, cr := range results {
+				criteriaMap[cr.Criterion] = cr
+			}
+		}
 	}
 
-	// Progress (from progress.md)
-	if entries, ok := a.progress[story.ID]; ok && len(entries) > 0 {
+	for _, criterion := range story.AcceptanceCriteria {
+		if cr, ok := criteriaMap[criterion]; ok {
+			var icon string
+			if cr.Passed {
+				icon = statusPassedStyle.Render(IconPassed)
+			} else {
+				icon = statusFailedStyle.Render(IconFailed)
+			}
+			wrapped := wrapText(icon+" "+criterion, width-6)
+			content.WriteString(wrapped)
+			content.WriteString("\n")
+			// Show evidence for failed criteria
+			if !cr.Passed && cr.Evidence != "" {
+				evidenceStyle := lipgloss.NewStyle().Foreground(MutedColor)
+				wrapped := wrapText("  "+cr.Evidence, width-8)
+				content.WriteString(evidenceStyle.Render(wrapped))
+				content.WriteString("\n")
+			}
+		} else {
+			// Not yet verified — gray dot
+			icon := lipgloss.NewStyle().Foreground(MutedColor).Render("•")
+			wrapped := wrapText(icon+" "+criterion, width-6)
+			content.WriteString(wrapped)
+			content.WriteString("\n")
+		}
+	}
+
+	// Progress (prefer knowledge.json, fall back to progress.md)
+	if a.knowledge != nil {
+		if record, ok := a.knowledge.CompletedStories[story.ID]; ok {
+			content.WriteString("\n")
+			content.WriteString(labelStyle.Render("Progress"))
+			content.WriteString("\n")
+			if record.Approach != "" {
+				content.WriteString(wrapText("Approach: "+record.Approach, width-4))
+				content.WriteString("\n")
+			}
+			if len(record.FilesChanged) > 0 {
+				content.WriteString("Files changed:\n")
+				for _, f := range record.FilesChanged {
+					content.WriteString(wrapText("  • "+f, width-6))
+					content.WriteString("\n")
+				}
+			}
+			if len(record.Learnings) > 0 {
+				content.WriteString("Learnings:\n")
+				for _, l := range record.Learnings {
+					content.WriteString(wrapText("  • "+l, width-6))
+					content.WriteString("\n")
+				}
+			}
+		} else if entries, ok := a.progress[story.ID]; ok && len(entries) > 0 {
+			// Fall back to progress.md when no knowledge.json record exists
+			content.WriteString("\n")
+			content.WriteString(labelStyle.Render("Progress"))
+			content.WriteString("\n")
+			for _, entry := range entries {
+				rendered := renderGlamour(entry.Content, width-4)
+				if rendered != "" {
+					content.WriteString(rendered)
+					content.WriteString("\n")
+				}
+			}
+		}
+	} else if entries, ok := a.progress[story.ID]; ok && len(entries) > 0 {
 		content.WriteString("\n")
 		content.WriteString(labelStyle.Render("Progress"))
 		content.WriteString("\n")
@@ -523,7 +694,114 @@ func (a *App) renderDetailsPanel(width, height int) string {
 		}
 	}
 
-	return panelStyle.Width(width).Height(height).Render(content.String())
+	return content.String()
+}
+
+// renderDetailsPanel renders the details panel for the selected story with scroll support.
+func (a *App) renderDetailsPanel(width, height int) string {
+	// Check for empty PRD state first
+	if len(a.prd.UserStories) == 0 {
+		return a.renderEmptyPRDPanel(width, height)
+	}
+
+	// Check for error state - show error details instead of story details
+	if a.state == StateError {
+		return a.renderErrorPanel(width, height)
+	}
+
+	fullContent := a.renderDetailsPanelContent(width)
+
+	// Available height inside the panel (subtract 2 for top/bottom border)
+	innerHeight := height - 2
+	if innerHeight < 1 {
+		innerHeight = 1
+	}
+
+	// Split content into lines and clip to visible window
+	lines := strings.Split(fullContent, "\n")
+	totalLines := len(lines)
+
+	// Remove trailing empty line from final newline
+	if totalLines > 0 && lines[totalLines-1] == "" {
+		lines = lines[:totalLines-1]
+		totalLines = len(lines)
+	}
+
+	// Reserve 1 line for scroll indicator when content overflows
+	hasOverflow := totalLines > innerHeight
+	visibleHeight := innerHeight
+	if hasOverflow {
+		visibleHeight = innerHeight - 1 // reserve last line for indicator
+	}
+	if visibleHeight < 1 {
+		visibleHeight = 1
+	}
+
+	// Clamp scroll offset
+	maxOffset := totalLines - visibleHeight
+	if maxOffset < 0 {
+		maxOffset = 0
+	}
+	if a.detailsScrollOffset > maxOffset {
+		a.detailsScrollOffset = maxOffset
+	}
+	if a.detailsScrollOffset < 0 {
+		a.detailsScrollOffset = 0
+	}
+
+	// Take the visible slice
+	endIdx := a.detailsScrollOffset + visibleHeight
+	if endIdx > totalLines {
+		endIdx = totalLines
+	}
+	visibleLines := lines[a.detailsScrollOffset:endIdx]
+	clipped := strings.Join(visibleLines, "\n")
+
+	// Add scroll indicator if content overflows
+	if hasOverflow {
+		pct := 0
+		if maxOffset > 0 {
+			pct = a.detailsScrollOffset * 100 / maxOffset
+		}
+		var indicator string
+		if a.detailsScrollOffset == 0 {
+			indicator = SubtitleStyle.Render("▼ more below")
+		} else if a.detailsScrollOffset >= maxOffset {
+			indicator = SubtitleStyle.Render("▲ more above")
+		} else {
+			indicator = SubtitleStyle.Render(fmt.Sprintf("▲▼ %d%%  (J/K scroll, Home/End jump)", pct))
+		}
+		clipped = clipped + "\n" + indicator
+	}
+
+	return panelStyle.Width(width).Height(height).Render(clipped)
+}
+
+// detailsMaxOffset returns the maximum scroll offset for the details panel.
+func (a *App) detailsMaxOffset(width, height int) int {
+	fullContent := a.renderDetailsPanelContent(width)
+	lines := strings.Split(fullContent, "\n")
+	totalLines := len(lines)
+	if totalLines > 0 && lines[totalLines-1] == "" {
+		totalLines--
+	}
+	innerHeight := height - 2
+	if innerHeight < 1 {
+		innerHeight = 1
+	}
+	// When overflowing, reserve 1 line for indicator
+	visibleHeight := innerHeight
+	if totalLines > innerHeight {
+		visibleHeight = innerHeight - 1
+	}
+	if visibleHeight < 1 {
+		visibleHeight = 1
+	}
+	maxOff := totalLines - visibleHeight
+	if maxOff < 0 {
+		maxOff = 0
+	}
+	return maxOff
 }
 
 // renderErrorPanel renders the error details panel when in error state.
@@ -674,6 +952,54 @@ func (a *App) renderProgressBar(width int) string {
 		progressBarEmptyStyle.Render(strings.Repeat("░", emptyWidth))
 
 	return fmt.Sprintf("%s %3.0f%% %d/%d", bar, percentage, completedStories, totalStories)
+}
+
+// detailsPanelDimensions returns the width and height used for the details panel.
+// Must match the calculations in renderDashboard / renderStackedDashboard.
+func (a *App) detailsPanelDimensions() (width, height int) {
+	fh := footerHeight
+	if a.height < 12 {
+		fh = 0
+	}
+	contentHeight := a.height - a.effectiveHeaderHeight() - fh - 2
+
+	if a.isNarrowMode() {
+		storiesHeight := max((contentHeight*40)/100, 5)
+		height = contentHeight - storiesHeight - 1
+		width = a.width - 2
+	} else {
+		storiesWidth := (a.width * storiesPanelPct / 100) - 2
+		width = a.width - storiesWidth - 4
+		height = contentHeight
+	}
+	return width, height
+}
+
+// scrollDetailsUp scrolls the details panel content up by one line.
+func (a *App) scrollDetailsUp() {
+	if a.detailsScrollOffset > 0 {
+		a.detailsScrollOffset--
+	}
+}
+
+// scrollDetailsDown scrolls the details panel content down by one line.
+func (a *App) scrollDetailsDown() {
+	w, h := a.detailsPanelDimensions()
+	maxOff := a.detailsMaxOffset(w, h)
+	if a.detailsScrollOffset < maxOff {
+		a.detailsScrollOffset++
+	}
+}
+
+// scrollDetailsToTop scrolls the details panel to the top.
+func (a *App) scrollDetailsToTop() {
+	a.detailsScrollOffset = 0
+}
+
+// scrollDetailsToBottom scrolls the details panel to the bottom.
+func (a *App) scrollDetailsToBottom() {
+	w, h := a.detailsPanelDimensions()
+	a.detailsScrollOffset = a.detailsMaxOffset(w, h)
 }
 
 // formatDuration formats a duration in a human-readable way.
