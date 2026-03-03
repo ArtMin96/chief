@@ -25,7 +25,7 @@
         "Script still correctly resolves latest release, downloads binary, verifies checksum, and installs"
       ],
       "priority": 2,
-      "passes": false
+      "passes": true
     },
     {
       "id": "US-003",

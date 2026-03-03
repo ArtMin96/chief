@@ -3,6 +3,7 @@
 - Go module path is the root of all import paths — update `go.mod` first, then all `.go` files atomically
 - There are 27 `.go` files with internal imports; all under `cmd/`, `internal/`, and `embed/`
 - `go test ./...` covers all packages — use it as the verification step after any Go code change
+- The original repo name appears in two casings: `minicodemonkey` and `MiniCodeMonkey` — always search case-insensitively
 
 ---
 
@@ -14,4 +15,14 @@
   - `command find` bypasses the `fd` alias on this system
   - Bulk `sed` replacement is the right approach for mechanical module renames
   - All tests pass after the rename — no test fixtures or golden files reference the module path
+---
+
+## 2026-03-03 - US-002
+- Updated `install.sh` to reference `ArtMin96/chief` instead of `minicodemonkey/chief` / `MiniCodeMonkey/chief`
+- Changed: line 3 comment URL, lines 6/9 curl URLs, line 36 `GITHUB_REPO`, and lines 218-219 help text URLs
+- Files changed: `install.sh`
+- **Learnings for future iterations:**
+  - The install script uses both `minicodemonkey` (lowercase, in GITHUB_REPO) and `MiniCodeMonkey` (mixed case, in raw.githubusercontent.com URLs) — need to catch both casing variants
+  - `sh -n` is a quick syntax check for shell scripts
+  - The script logic (release resolution, checksum verification, install) is purely driven by `GITHUB_REPO` — no other hardcoded repo references
 ---
