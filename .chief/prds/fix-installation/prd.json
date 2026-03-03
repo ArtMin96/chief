@@ -50,7 +50,7 @@
         "goreleaser check passes (config is valid)"
       ],
       "priority": 4,
-      "passes": false
+      "passes": true
     },
     {
       "id": "US-005",

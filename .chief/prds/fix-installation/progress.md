@@ -35,3 +35,14 @@
   - All tests use `httptest` servers via `Options.ReleasesURL`, so they never hit the real default URL — safe to change without test modifications
   - `go test ./...` (all 9 packages) passes after the change
 ---
+
+## 2026-03-03 - US-004
+- Updated `.goreleaser.yaml` line 86: `owner` changed from `minicodemonkey` to `ArtMin96`
+- Homebrew tap repository name remains `homebrew-chief` (under new owner)
+- `goreleaser check` passes (1 configuration file validated; deprecation warning about `brews` vs `homebrew_casks` is pre-existing and unrelated)
+- Files changed: `.goreleaser.yaml`
+- **Learnings for future iterations:**
+  - `goreleaser` is not pre-installed — needed `go install github.com/goreleaser/goreleaser/v2@latest` to validate
+  - The config only had one reference to `minicodemonkey` (the brew tap owner on line 86)
+  - `goreleaser check` is the canonical validation command for the config
+---
