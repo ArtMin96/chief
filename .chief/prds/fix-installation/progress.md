@@ -26,3 +26,12 @@
   - `sh -n` is a quick syntax check for shell scripts
   - The script logic (release resolution, checksum verification, install) is purely driven by `GITHUB_REPO` — no other hardcoded repo references
 ---
+
+## 2026-03-03 - US-003
+- Updated `defaultReleasesURL` constant in `internal/update/update.go` from `MiniCodeMonkey/chief` to `ArtMin96/chief`
+- Files changed: `internal/update/update.go`
+- **Learnings for future iterations:**
+  - The self-update URL used `MiniCodeMonkey` (mixed case) — consistent with the pattern noted earlier
+  - All tests use `httptest` servers via `Options.ReleasesURL`, so they never hit the real default URL — safe to change without test modifications
+  - `go test ./...` (all 9 packages) passes after the change
+---
