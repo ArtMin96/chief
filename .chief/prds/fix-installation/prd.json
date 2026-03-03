@@ -62,7 +62,7 @@
         "Homepage URL points to https://github.com/ArtMin96/chief"
       ],
       "priority": 5,
-      "passes": false
+      "passes": true
     },
     {
       "id": "US-006",

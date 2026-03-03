@@ -46,3 +46,13 @@
   - The config only had one reference to `minicodemonkey` (the brew tap owner on line 86)
   - `goreleaser check` is the canonical validation command for the config
 ---
+
+## 2026-03-03 - US-005
+- Updated all references in `Formula/chief.rb` from `minicodemonkey` to `ArtMin96`
+- 7 occurrences replaced: homepage URL, 4 download URLs, 3 comment lines with brew commands
+- Files changed: `Formula/chief.rb`
+- **Learnings for future iterations:**
+  - The Homebrew formula only contained `minicodemonkey` (lowercase) — no mixed-case variants
+  - All references were mechanical — no logic changes needed, just string replacement
+  - `go build` and `go test` still pass (formula is not part of Go compilation)
+---
