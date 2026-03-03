@@ -56,3 +56,17 @@
   - All references were mechanical — no logic changes needed, just string replacement
   - `go build` and `go test` still pass (formula is not part of Go compilation)
 ---
+
+## 2026-03-03 - US-006
+- Updated all documentation files to reference `ArtMin96/chief` instead of `minicodemonkey/chief`
+- Updated GitHub Pages URLs from `minicodemonkey.github.io/chief` to `ArtMin96.github.io/chief`
+- Updated Homebrew install commands from `minicodemonkey/chief/chief` to `ArtMin96/chief/chief`
+- Removed blog post tip block in how-it-works.md (pointed to original author's personal blog at `minicodemonkey.com`)
+- Files changed: `README.md`, `docs/guide/installation.md`, `docs/guide/quick-start.md`, `docs/troubleshooting/common-issues.md`, `docs/troubleshooting/faq.md`, `docs/concepts/how-it-works.md`, `docs/index.md`, `docs/.vitepress/config.ts`, `docs/.vitepress/theme/components/Hero.vue`, `docs/.vitepress/theme/components/Footer.vue`
+- **Learnings for future iterations:**
+  - `replace_all: true` with the Edit tool is the efficient way to do bulk string replacements across files
+  - The README used both `minicodemonkey` (lowercase) and `MiniCodeMonkey` (mixed case in raw.githubusercontent.com URL) — consistent with the pattern noted in earlier stories
+  - The blog post link at `minicodemonkey.com/blog/2025/chief` is an external URL that can't be rebranded — removed the tip block entirely
+  - GitHub Pages URLs follow the pattern `{owner}.github.io/{repo}/`
+  - `grep -ri minicodemonkey docs/` confirms zero remaining references after edits
+---
