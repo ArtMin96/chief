@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	defaultReleasesURL = "https://api.github.com/repos/MiniCodeMonkey/chief/releases/latest"
+	defaultReleasesURL = "https://api.github.com/repos/ArtMin96/chief/releases/latest"
 	downloadTimeout    = 5 * time.Minute
 	checkTimeout       = 10 * time.Second
 )
