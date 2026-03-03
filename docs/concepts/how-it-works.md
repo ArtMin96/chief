@@ -6,10 +6,6 @@ description: Learn how Chief works as an autonomous coding agent, transforming y
 
 Chief is an autonomous coding agent that transforms your requirements into working code, without constant back-and-forth prompting.
 
-::: tip Background
-For the motivation behind Chief and a deeper exploration of autonomous coding agents, read the blog post: [Introducing Chief: Autonomous PRD Agent](https://minicodemonkey.com/blog/2025/chief)
-:::
-
 ## The Core Concept
 
 Traditional AI coding assistants hit a wall: the context window. As your conversation grows, the AI loses track of earlier details, makes contradictory decisions, or simply runs out of space. Long coding sessions become unwieldy.
