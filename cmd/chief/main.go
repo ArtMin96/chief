@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/minicodemonkey/chief/internal/cmd"
-	"github.com/minicodemonkey/chief/internal/config"
-	"github.com/minicodemonkey/chief/internal/git"
-	"github.com/minicodemonkey/chief/internal/prd"
-	"github.com/minicodemonkey/chief/internal/tui"
+	"github.com/ArtMin96/chief/internal/cmd"
+	"github.com/ArtMin96/chief/internal/config"
+	"github.com/ArtMin96/chief/internal/git"
+	"github.com/ArtMin96/chief/internal/prd"
+	"github.com/ArtMin96/chief/internal/tui"
 )
 
 // Version is set at build time via ldflags

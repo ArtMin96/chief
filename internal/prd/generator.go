@@ -14,7 +14,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
-	"github.com/minicodemonkey/chief/embed"
+	"github.com/ArtMin96/chief/embed"
 )
 
 // Colors duplicated from tui/styles.go to avoid import cycle (tui → git → prd).

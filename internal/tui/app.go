@@ -9,10 +9,10 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/minicodemonkey/chief/internal/config"
-	"github.com/minicodemonkey/chief/internal/git"
-	"github.com/minicodemonkey/chief/internal/loop"
-	"github.com/minicodemonkey/chief/internal/prd"
+	"github.com/ArtMin96/chief/internal/config"
+	"github.com/ArtMin96/chief/internal/git"
+	"github.com/ArtMin96/chief/internal/loop"
+	"github.com/ArtMin96/chief/internal/prd"
 )
 
 // PRDUpdateMsg is sent when the PRD file changes.

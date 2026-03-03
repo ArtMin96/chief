@@ -9,8 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/minicodemonkey/chief/embed"
-	"github.com/minicodemonkey/chief/internal/prd"
+	"github.com/ArtMin96/chief/embed"
+	"github.com/ArtMin96/chief/internal/prd"
 )
 
 // NewOptions contains configuration for the new command.

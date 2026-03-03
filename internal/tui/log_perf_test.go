@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/minicodemonkey/chief/internal/loop"
+	"github.com/ArtMin96/chief/internal/loop"
 )
 
 // --- Helpers ---

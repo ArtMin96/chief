@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/minicodemonkey/chief/internal/prd"
+	"github.com/ArtMin96/chief/internal/prd"
 )
 
 const (

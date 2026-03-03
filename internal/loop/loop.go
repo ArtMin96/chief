@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/minicodemonkey/chief/embed"
-	"github.com/minicodemonkey/chief/internal/prd"
+	"github.com/ArtMin96/chief/embed"
+	"github.com/ArtMin96/chief/internal/prd"
 )
 
 // RetryConfig configures automatic retry behavior on Claude crashes.

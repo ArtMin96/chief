@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/minicodemonkey/chief/internal/prd"
+	"github.com/ArtMin96/chief/internal/prd"
 )
 
 // createMockClaudeScript creates a shell script that outputs predefined stream-json.
