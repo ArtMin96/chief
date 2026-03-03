@@ -352,7 +352,7 @@
   - Don't put explicit `<meta name="description">` in the `head` array — it will override per-page frontmatter descriptions
   - ImageMagick can create simple OG images: `magick -size 1200x630 xc:'#color' -font "Helvetica-Bold" -pointsize 72 -fill '#color' -gravity center -annotate +0+0 'Text' output.png`
   - Favicon can be created with ImageMagick: `magick -size 128x128 xc:'#bg' ... -resize 32x32 favicon.ico`
-  - OG image URL must be absolute (e.g., `https://minicodemonkey.github.io/chief/images/og-default.png`)
+  - OG image URL must be absolute (e.g., `https://ArtMin96.github.io/chief/images/og-default.png`)
   - VitePress frontmatter `description` appears as `<meta name="description">` in the rendered HTML
 ---
 

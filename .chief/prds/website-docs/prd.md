@@ -2,7 +2,7 @@
 
 ## Overview
 
-A VitePress documentation site for Chief, hosted on GitHub Pages at `minicodemonkey.github.io/chief`. The site includes a stunning landing page and comprehensive documentation explaining how Chief works, with a Tokyo Night-inspired dark theme and Tailwind CSS styling.
+A VitePress documentation site for Chief, hosted on GitHub Pages at `ArtMin96.github.io/chief`. The site includes a stunning landing page and comprehensive documentation explaining how Chief works, with a Tokyo Night-inspired dark theme and Tailwind CSS styling.
 
 ## Goals
 
@@ -70,7 +70,7 @@ The documentation should emphasize Chief's core philosophy:
 - [ ] Large headline: "Autonomous PRD Agent"
 - [ ] Subheadline explaining the value proposition in one sentence
 - [ ] Animated terminal showing `chief new` → `chief` workflow (CSS animation, not real recording)
-- [ ] Install command with copy button: `brew install minicodemonkey/chief/chief`
+- [ ] Install command with copy button: `brew install ArtMin96/chief/chief`
 - [ ] "Get Started" button linking to quick start docs
 - [ ] "View on GitHub" secondary button
 - [ ] Responsive design (looks good on mobile)

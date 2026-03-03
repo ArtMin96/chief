@@ -1186,10 +1186,10 @@ Targets:
 brew install chief
 
 # Go install
-go install github.com/minicodemonkey/chief@latest
+go install github.com/ArtMin96/chief@latest
 
 # Download binary
-curl -fsSL https://raw.githubusercontent.com/MiniCodeMonkey/chief/refs/heads/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ArtMin96/chief/refs/heads/main/install.sh | sh
 ```
 
 ## Implementation Phases
